@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.SrtDub" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
