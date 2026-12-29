@@ -48,9 +48,6 @@ import androidx.compose.ui.unit.dp
 import com.example.srtdub.core.Role
 import com.example.srtdub.core.SrtLine
 import com.example.srtdub.core.Turn
-import com.example.srtdub.data.FEMALE_VOICES
-import com.example.srtdub.data.MALE_VOICES
-import com.example.srtdub.data.TTS_MODELS
 import com.example.srtdub.offline.Speed
 import java.util.Locale
 
@@ -132,46 +129,30 @@ fun MainScreen(vm: MainViewModel) {
 
 @Composable
 private fun SettingsCard(vm: MainViewModel) {
-    var open by rememberSaveable { mutableStateOf(vm.settings.apiKey.isBlank()) }
+    var open by rememberSaveable { mutableStateOf(!vm.offlineReady) }
     var draft by remember(vm.settings) { mutableStateOf(vm.settings) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { open = !open }) { Text(if (open) "Cài đặt ▲" else "Cài đặt ▼") }
             if (open) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!draft.offline, { draft = draft.copy(offline = false) }, { Text("Gemini (online)") })
-                    FilterChip(draft.offline, { draft = draft.copy(offline = true) }, { Text("VieNeu (offline, miễn phí)") })
-                }
-                if (draft.offline) {
-                    if (vm.offlineReady) Text("✓ Đã có model offline")
-                    else Button(onClick = vm::downloadOffline, enabled = !vm.busy) { Text("Tải model offline (~280 MB)") }
-                    Choice("Giọng nam", vm.offlineVoices, draft.offlineMale) { draft = draft.copy(offlineMale = it) }
-                    Choice("Giọng nữ", vm.offlineVoices, draft.offlineFemale) { draft = draft.copy(offlineFemale = it) }
-                    Choice("Tốc độ tạo", Speed.entries.map { it.label }, draft.offlineSpeed) { draft = draft.copy(offlineSpeed = it) }
-                    Text(
-                        "Siêu nhanh có thể kém tự nhiên hơn. Giọng offline không dùng ô phong cách; " +
-                            "thêm thẻ [cười] [thở dài] [hắng giọng] vào lời thoại.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                // API key vẫn cần cho phân vai bằng video
+                if (vm.offlineReady) Text("✓ Đã có model giọng đọc")
+                else Button(onClick = vm::downloadOffline, enabled = !vm.busy) { Text("Tải model giọng (~280 MB)") }
+                Choice("Giọng nam", vm.offlineVoices, draft.maleVoice) { draft = draft.copy(maleVoice = it) }
+                Choice("Giọng nữ", vm.offlineVoices, draft.femaleVoice) { draft = draft.copy(femaleVoice = it) }
+                Choice("Tốc độ tạo", Speed.entries.map { it.label }, draft.speed) { draft = draft.copy(speed = it) }
+                Text(
+                    "Siêu nhanh có thể kém tự nhiên hơn. Thêm thẻ [cười] [thở dài] [hắng giọng] vào lời thoại để có cảm xúc.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text("Chỉ cần cho tự phân vai bằng video (không bắt buộc):", style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(
                     value = draft.apiKey, onValueChange = { draft = draft.copy(apiKey = it) },
                     label = { Text("Gemini API Key") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
                 )
-                if (!draft.offline) {
-                Choice("Giọng nam", MALE_VOICES, draft.maleVoice) { draft = draft.copy(maleVoice = it) }
-                Choice("Giọng nữ", FEMALE_VOICES, draft.femaleVoice) { draft = draft.copy(femaleVoice = it) }
-                Choice("Model TTS", TTS_MODELS, draft.ttsModel) { draft = draft.copy(ttsModel = it) }
-                }
                 OutlinedTextField(
                     value = draft.visionModel, onValueChange = { draft = draft.copy(visionModel = it) },
                     label = { Text("Model phân vai (Vision)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = draft.style, onValueChange = { draft = draft.copy(style = it) },
-                    label = { Text("Phong cách mặc định") }, modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { vm.saveSettings(draft); open = false }, enabled = !vm.busy) { Text("Lưu") }
@@ -235,7 +216,7 @@ private fun LineEditor(vm: MainViewModel, line: SrtLine) {
         label = { Text("Dòng ${line.index}") }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth(),
     )
     Row {
-        TextButton(onClick = { more = !more }) { Text(if (more) "Thu gọn" else "Cảm xúc / thẻ") }
+        TextButton(onClick = { more = !more }) { Text(if (more) "Thu gọn" else "Thẻ / vai") }
         if (vm.videoUri != null) TextButton(onClick = { vm.showFrame(line) }, enabled = !vm.busy) { Text("Xem hình") }
     }
     vm.preview?.let { (index, bitmap) ->
@@ -243,7 +224,7 @@ private fun LineEditor(vm: MainViewModel, line: SrtLine) {
     }
     if (!more) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (if (vm.settings.offline) listOf("[cười]", "[thở dài]") else listOf("<sigh>", "<short pause>")).forEach { tag ->
+        listOf("[cười]", "[thở dài]").forEach { tag ->
             OutlinedButton(
                 onClick = { vm.update(line.copy(text = "${line.text.trimEnd()} $tag")) },
                 enabled = !vm.busy,
@@ -257,10 +238,6 @@ private fun LineEditor(vm: MainViewModel, line: SrtLine) {
         },
         enabled = !vm.busy,
     ) { Text("Đổi vai riêng dòng này (đang là ${line.role.label})") }
-    OutlinedTextField(
-        value = line.style, onValueChange = { vm.update(line.copy(style = it)) },
-        label = { Text("Ghi chú cảm xúc (style)") }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth(),
-    )
     if (line.index > 1) Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(line.noMerge, { vm.update(line.copy(noMerge = it)) }, enabled = !vm.busy)
         Text("Không gộp với dòng trước")

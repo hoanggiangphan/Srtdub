@@ -3,7 +3,6 @@ package com.example.srtdub.data
 import android.util.Base64
 import com.example.srtdub.core.Role
 import com.example.srtdub.core.SrtLine
-import com.example.srtdub.core.Wav
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
@@ -28,48 +27,6 @@ class GeminiClient {
         .build()
 
     private class Retryable(message: String, val waitMs: Long? = null) : IOException(message)
-
-    /** Trả về nội dung một file WAV. */
-    suspend fun tts(
-        key: String, model: String, voice: String, style: String, text: String,
-        onWait: (String) -> Unit = {},
-    ): ByteArray {
-        val body = if (model.startsWith("gemini-3.8")) {
-            // Định dạng 3.8: phong cách nằm riêng, "text" chỉ là lời thoại.
-            request(
-                JSONObject().put("text", text)
-                    .put("speech_metadata", JSONObject().put("style", style)),
-                JSONObject().put("voice", voice),
-            )
-        } else {
-            val spoken = text.replace(Regex("<([a-z ]+)>"), "[$1]")
-            request(
-                JSONObject().put("text", "Đọc đúng lời thoại, phong cách: $style\n\nLời thoại: $spoken"),
-                JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)),
-            )
-        }
-        return withRetry(onWait) {
-            val data = post(key, model, body)
-                .optJSONArray("candidates")?.optJSONObject(0)
-                ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)
-                ?.optJSONObject("inlineData")
-                ?: throw Retryable("Gemini không trả về âm thanh (có thể câu bị bộ lọc chặn)")
-            val bytes = Base64.decode(data.getString("data"), Base64.DEFAULT)
-            if (Wav.isWav(bytes)) bytes else {
-                val rate = Regex("rate=(\\d+)").find(data.optString("mimeType"))
-                    ?.groupValues?.get(1)?.toInt() ?: 24000
-                Wav.wrapPcm(bytes, rate)
-            }
-        }
-    }
-
-    private fun request(part: JSONObject, voiceConfig: JSONObject) = JSONObject()
-        .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(part))))
-        .put(
-            "generationConfig", JSONObject()
-                .put("responseModalities", JSONArray().put("AUDIO"))
-                .put("speechConfig", JSONObject().put("voiceConfig", voiceConfig))
-        )
 
     /** Gửi một nhóm dòng thoại kèm khung hình (JPEG) để đoán vai. Trả về index -> vai. */
     suspend fun classify(

@@ -1,6 +1,6 @@
 # SRT Lồng Tiếng
 
-Chuyển phụ đề `.srt` thành `.mp3` lồng tiếng khớp thời gian bằng Gemini TTS + FFmpegKit.
+Chuyển phụ đề `.srt` thành `.mp3` lồng tiếng khớp thời gian bằng giọng offline VieNeu-TTS v3 Nano + FFmpegKit.
 
 ## Build APK bằng GitHub Actions
 1. Tạo tài khoản GitHub, bấm **New repository** (nên chọn *Private*, không thêm README).
@@ -23,18 +23,21 @@ Chuyển phụ đề `.srt` thành `.mp3` lồng tiếng khớp thời gian bằ
 Mỗi lần build, khóa ký debug khác nhau: muốn cài bản mới phải **gỡ bản cũ** (mất API key, cache, chỉnh sửa).
 
 ## Sử dụng
-1. Lấy API key tại https://aistudio.google.com/apikey, dán vào **Cài đặt** → **Lưu**.
-2. **Chọn .srt** (và video `.mp4` nếu có → tự phân vai). Dòng bắt đầu bằng `Nam:` / `Nữ:` được gán vai sẵn; còn lại mặc định Nữ.
-3. Sửa vai, lời, thẻ `<sigh>`, `<short pause>`, cảm xúc. **Nghe thử** từng lượt.
+1. **Cài đặt** → **Tải model giọng** (một lần, khoảng 280 MB) → chọn giọng → **Lưu**.
+2. **Chọn .srt**. Dòng bắt đầu bằng `Nam:` / `Nữ:` được gán vai sẵn; còn lại mặc định Nữ.
+3. Sửa vai, lời, thẻ `[cười]` `[thở dài]` `[hắng giọng]`. **Nghe thử** từng lượt.
 4. **Xuất MP3** → lưu trong `Downloads/SrtDub` hoặc `Music/SrtDub`.
 
-Giữ app mở trong lúc tạo (màn hình tự giữ sáng). Đoạn đã tạo được cache, chạy lại không tốn lượt gọi.
-Tạo giọng và phân vai gửi lời thoại / khung hình lên Google, có thể tính phí theo tài khoản của bạn.
+Tạo giọng chạy trên máy, không cần API key. Tự phân vai bằng video là tùy chọn, cần Gemini API key
+và gửi lời thoại / khung hình lên Google.
+
+Model và sea-g2p dùng giấy phép Apache-2.0. Khi tự build, chạy `bash vieneu-test/prepare.sh app/src/main`
+trước (cần Android NDK và Rust). APK chỉ hỗ trợ arm64.
 
 ## FFmpegKit
 FFmpegKit gốc (`com.arthenica`) đã ngừng và bị gỡ khỏi Maven Central. Dự án dùng fork cộng đồng
 `dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9` (LGPL-3.0, API giữ nguyên, có libmp3lame,
-chỉ `arm64-v8a` và `x86_64`). Đây là bên thứ ba, không phải tác giả gốc.
+bản APK này chỉ đóng gói `arm64-v8a`). Đây là bên thứ ba, không phải tác giả gốc.
 
 **Dự phòng** nếu không tải được: đặt một file `.aar` FFmpegKit có libmp3lame (tải từ
 https://github.com/ffmpegkit-maintained/ffmpeg/releases hoặc tự build) vào `app/libs/`.

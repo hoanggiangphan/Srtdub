@@ -15,8 +15,8 @@ android {
         applicationId = "com.example.srtdub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         // Chỉ máy 64-bit ARM: thư viện phát âm offline được build cho ABI này.
         ndk { abiFilters += listOf("arm64-v8a") }
     }

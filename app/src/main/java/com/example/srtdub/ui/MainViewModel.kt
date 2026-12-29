@@ -164,19 +164,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun voice(turn: Turn) = when {
-        settings.offline -> if (turn.role == Role.MALE) settings.offlineMale else settings.offlineFemale
-        else -> if (turn.role == Role.MALE) settings.maleVoice else settings.femaleVoice
-    }
+    private fun voice(turn: Turn) = if (turn.role == Role.MALE) settings.maleVoice else settings.femaleVoice
 
-    private fun style(turn: Turn) =
-        if (turn.style.isBlank()) settings.style else "${settings.style}. Cảm xúc đoạn này: ${turn.style}"
+    private fun speed() = Speed.entries.firstOrNull { it.label == settings.speed } ?: Speed.FAST
 
-    private fun speed() = Speed.entries.firstOrNull { it.label == settings.offlineSpeed } ?: Speed.FAST
-
-    private fun key(turn: Turn) =
-        if (settings.offline) pipeline.key("vieneu-nano-${speed().name}", voice(turn), "", turn.text)
-        else pipeline.key(settings.ttsModel, voice(turn), style(turn), turn.text)
+    private fun key(turn: Turn) = pipeline.key("vieneu-nano-${speed().name}", voice(turn), "", turn.text)
 
     fun isReady(turn: Turn): Boolean {
         cacheVersion // đọc để Compose theo dõi
@@ -187,10 +179,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = key(turn)
         if (!pipeline.isReady(key)) {
             if (!pipeline.hasRaw(key)) {
-                val wav = if (settings.offline) offline.synthesize(turn.text, voice(turn), speed())
-                else gemini.tts(
-                    settings.apiKey, settings.ttsModel, voice(turn), style(turn), turn.text,
-                ) { status = it }
+                val wav = offline.synthesize(turn.text, voice(turn), speed())
                 withContext(Dispatchers.IO) { pipeline.saveRaw(key, wav) }
             }
             pipeline.process(key)
@@ -271,7 +260,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun canSpeak(): Boolean {
-        if (!settings.offline) return hasKey()
         if (offlineReady) return true
         status = "Hãy mở Cài đặt và bấm Tải model offline"
         return false
