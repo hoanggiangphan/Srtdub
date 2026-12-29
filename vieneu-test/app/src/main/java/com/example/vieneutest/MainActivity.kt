@@ -55,41 +55,44 @@ private val FILES = listOf(
 private fun modelDir(context: Context) = File(context.filesDir, "nano").apply { mkdirs() }
 private fun hasModel(context: Context) = FILES.all { File(modelDir(context), it).exists() }
 
-private suspend fun download(context: Context, onProgress: (String) -> Unit) = withContext(Dispatchers.IO) {
-    FILES.forEachIndexed { n, name ->
-        val target = File(modelDir(context), name)
-        if (target.exists()) return@forEachIndexed
-        val part = File(target.path + ".part")
-        val connection = URL(BASE + name).openConnection() as HttpURLConnection
-        connection.connectTimeout = 30_000
-        connection.readTimeout = 60_000
-        try {
-            check(connection.responseCode == 200) { "Tải $name lỗi HTTP ${connection.responseCode}" }
-            val total = connection.contentLengthLong
-            var done = 0L
-            var shown = 0L
-            connection.inputStream.use { input ->
-                part.outputStream().use { output ->
-                    val buffer = ByteArray(1 shl 16)
-                    while (true) {
-                        ensureActive()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        done += read
-                        if (done - shown > 1_000_000) {
-                            shown = done
-                            val msg = "Đang tải ${n + 1}/${FILES.size}: ${done / 1_000_000} / ${total / 1_000_000} MB"
-                            withContext(Dispatchers.Main) { onProgress(msg) }
-                        }
+suspend fun downloadFile(url: String, target: File, onProgress: (String) -> Unit) = withContext(Dispatchers.IO) {
+    val part = File(target.path + ".part")
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.connectTimeout = 30_000
+    connection.readTimeout = 60_000
+    try {
+        check(connection.responseCode == 200) { "Tải ${target.name} lỗi HTTP ${connection.responseCode}" }
+        val total = connection.contentLengthLong
+        var done = 0L
+        var shown = 0L
+        connection.inputStream.use { input ->
+            part.outputStream().use { output ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) {
+                    ensureActive()
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                    done += read
+                    if (done - shown > 1_000_000) {
+                        shown = done
+                        val msg = "Đang tải ${target.name}: ${done / 1_000_000} / ${total / 1_000_000} MB"
+                        withContext(Dispatchers.Main) { onProgress(msg) }
                     }
                 }
             }
-            check(total < 0 || done == total) { "Tải $name chưa đủ, hãy thử lại" }
-            check(part.renameTo(target)) { "Không lưu được $name" }
-        } finally {
-            connection.disconnect()
         }
+        check(total < 0 || done == total) { "Tải chưa đủ, hãy thử lại" }
+        check(part.renameTo(target)) { "Không lưu được ${target.name}" }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private suspend fun download(context: Context, onProgress: (String) -> Unit) {
+    FILES.forEach { name ->
+        val target = File(modelDir(context), name)
+        if (!target.exists()) downloadFile(BASE + name, target, onProgress)
     }
 }
 
@@ -124,7 +127,7 @@ private fun chunks(text: String): List<String> {
     return pieces
 }
 
-private fun writeWav(file: File, samples: FloatArray) {
+fun writeWav(file: File, samples: FloatArray) {
     val b = ByteBuffer.allocate(44 + samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
     b.put("RIFF".toByteArray()).putInt(36 + samples.size * 2).put("WAVEfmt ".toByteArray())
     b.putInt(16).putShort(1).putShort(1).putInt(24000).putInt(48000).putShort(2).putShort(16)
@@ -148,7 +151,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { Screen(::play) } } }
+        setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { Home(::play) } } }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun Home(play: (File) -> Unit) {
+    var vietVoice by remember { mutableStateOf(true) }
+    Column(
+        Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(vietVoice, { vietVoice = true }, { Text("VietVoice") })
+            FilterChip(!vietVoice, { vietVoice = false }, { Text("VieNeu Nano") })
+        }
+        if (vietVoice) VietVoiceScreen(play) else Screen(play)
     }
 }
 
@@ -192,7 +210,6 @@ private fun Screen(play: (File) -> Unit) {
     }
 
     Column(
-        Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("VieNeu Nano – bản thử offline", style = MaterialTheme.typography.titleLarge)
