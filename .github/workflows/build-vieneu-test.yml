@@ -1,0 +1,28 @@
+name: Build VieNeu test APK
+
+on:
+  push:
+    paths: ["vieneu-test/**", ".github/workflows/build-vieneu-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v5
+      - run: bash vieneu-test/prepare.sh
+      - run: bash ./gradlew -p vieneu-test assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v6
+        with:
+          name: vieneu-test
+          path: vieneu-test/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
