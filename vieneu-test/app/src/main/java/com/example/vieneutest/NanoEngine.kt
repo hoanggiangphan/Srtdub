@@ -56,7 +56,7 @@ private fun readNpy(zip: ZipFile, name: String): FloatArray {
 }
 
 /** Chuyển từ vieneu/v3nano.py (Apache-2.0). */
-class NanoEngine(dir: File, threads: Int) {
+class NanoEngine(private val dir: File, threads: Int) {
     private val env = OrtEnvironment.getEnvironment()
     private val options = OrtSession.SessionOptions().apply {
         setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
