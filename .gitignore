@@ -6,3 +6,6 @@ local.properties
 .DS_Store
 vieneu-test/app/src/main/assets/
 vieneu-test/app/src/main/jniLibs/
+
+app/src/main/assets/
+app/src/main/jniLibs/

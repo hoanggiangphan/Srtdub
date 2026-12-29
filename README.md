@@ -49,3 +49,8 @@ Gradle sẽ tự dùng file đó thay cho Maven. Chỉ dùng AAR từ nguồn b�
 ## Lỗi thường gặp
 - `HTTP 429`: hết hạn mức. App tự thử lại; nếu hết hạn mức ngày thì chạy tiếp sau, cache vẫn còn.
 - `HTTP 404` / model không tồn tại: đổi **Model TTS** hoặc **Model phân vai** trong Cài đặt.
+
+## Giọng offline (VieNeu-TTS v3 Nano)
+
+Cài đặt → chọn **VieNeu (offline)** → **Tải model offline** (một lần, khoảng 280 MB). Sau đó tạo giọng không cần API key.
+Model và sea-g2p dùng giấy phép Apache-2.0. Khi tự build, chạy `bash vieneu-test/prepare.sh app/src/main` trước (cần Android NDK và Rust). APK chỉ hỗ trợ arm64.

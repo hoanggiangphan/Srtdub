@@ -15,10 +15,10 @@ android {
         applicationId = "com.example.srtdub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
-        // Fork FFmpegKit chỉ phát hành 2 ABI này (máy 32-bit không chạy được).
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        versionCode = 2
+        versionName = "1.1"
+        // Chỉ máy 64-bit ARM: thư viện phát âm offline được build cho ABI này.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     compileOptions {
@@ -49,4 +49,8 @@ dependencies {
         implementation(localAars)
     }
     implementation("com.arthenica:smart-exception-java:0.2.1")
+
+    // Giọng offline VieNeu
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
 }

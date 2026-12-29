@@ -28,6 +28,8 @@ import com.example.srtdub.data.ProjectStore
 import com.example.srtdub.data.Settings
 import com.example.srtdub.data.SettingsStore
 import com.example.srtdub.data.sha256
+import com.example.srtdub.offline.OfflineTts
+import com.example.srtdub.offline.Speed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,6 +43,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val projects = ProjectStore(app)
     private val pipeline = AudioPipeline(app)
     private val gemini = GeminiClient()
+    private val offline = OfflineTts(app)
+    var offlineReady by mutableStateOf(offline.hasModel()); private set
+    val offlineVoices: List<String> by lazy { offline.voices.map { it.name } }
+
+    fun downloadOffline() = launchTask("Đang tải model offline…") {
+        offline.download { msg -> viewModelScope.launch { if (busy) status = msg } }
+        offlineReady = true
+        delay(100)
+        status = "Đã tải xong. Giọng offline dùng được không cần mạng."
+    }
 
     var settings by mutableStateOf(Settings()); private set
     var loaded by mutableStateOf(false); private set
@@ -152,12 +164,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun voice(turn: Turn) = if (turn.role == Role.MALE) settings.maleVoice else settings.femaleVoice
+    private fun voice(turn: Turn) = when {
+        settings.offline -> if (turn.role == Role.MALE) settings.offlineMale else settings.offlineFemale
+        else -> if (turn.role == Role.MALE) settings.maleVoice else settings.femaleVoice
+    }
 
     private fun style(turn: Turn) =
         if (turn.style.isBlank()) settings.style else "${settings.style}. Cảm xúc đoạn này: ${turn.style}"
 
-    private fun key(turn: Turn) = pipeline.key(settings.ttsModel, voice(turn), style(turn), turn.text)
+    private fun speed() = Speed.entries.firstOrNull { it.label == settings.offlineSpeed } ?: Speed.FAST
+
+    private fun key(turn: Turn) =
+        if (settings.offline) pipeline.key("vieneu-nano-${speed().name}", voice(turn), "", turn.text)
+        else pipeline.key(settings.ttsModel, voice(turn), style(turn), turn.text)
 
     fun isReady(turn: Turn): Boolean {
         cacheVersion // đọc để Compose theo dõi
@@ -168,7 +187,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = key(turn)
         if (!pipeline.isReady(key)) {
             if (!pipeline.hasRaw(key)) {
-                val wav = gemini.tts(
+                val wav = if (settings.offline) offline.synthesize(turn.text, voice(turn), speed())
+                else gemini.tts(
                     settings.apiKey, settings.ttsModel, voice(turn), style(turn), turn.text,
                 ) { status = it }
                 withContext(Dispatchers.IO) { pipeline.saveRaw(key, wav) }
@@ -180,13 +200,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun playTurn(turn: Turn, regenerate: Boolean) {
-        if (!hasKey()) return
+        if (!canSpeak()) return
         launchTask("Đang tạo đoạn…") {
             if (regenerate) {
                 pipeline.delete(key(turn))
                 cacheVersion++
             }
+            val start = System.nanoTime()
             val file = pipeline.processedFile(ensureAudio(turn))
+            val took = (System.nanoTime() - start) / 1e9
             stopPlayer()
             player = MediaPlayer().apply {
                 setDataSource(file.path)
@@ -194,12 +216,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 prepare()
                 start()
             }
-            status = "Đang phát đoạn #${turn.id}"
+            status = "Đang phát đoạn #${turn.id}" +
+                if (took > 0.5) String.format(java.util.Locale.US, " (tạo mất %.1f giây)", took) else ""
         }
     }
 
     fun export(toMusic: Boolean) {
-        if (!hasKey()) return
+        if (!canSpeak()) return
         launchTask("Bắt đầu tạo giọng…") {
             val all = turns.filter { it.text.isNotBlank() }
             require(all.isNotEmpty()) { "Chưa có lời thoại" }
@@ -247,6 +270,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         FFmpegKit.cancel()
     }
 
+    private fun canSpeak(): Boolean {
+        if (!settings.offline) return hasKey()
+        if (offlineReady) return true
+        status = "Hãy mở Cài đặt và bấm Tải model offline"
+        return false
+    }
+
     private fun hasKey(): Boolean {
         if (settings.apiKey.isNotBlank()) return true
         status = "Hãy nhập Gemini API Key trong Cài đặt và bấm Lưu"
@@ -264,7 +294,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 status = "Đã hủy"
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 status = "Lỗi: ${e.message}"
             } finally {
                 busy = false

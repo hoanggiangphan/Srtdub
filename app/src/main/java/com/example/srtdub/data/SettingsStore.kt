@@ -30,6 +30,10 @@ data class Settings(
     val style: String = DEFAULT_STYLE,
     val ttsModel: String = TTS_MODELS.first(),
     val visionModel: String = "gemini-3.8-flash",
+    val offline: Boolean = false,
+    val offlineMale: String = "Adam",
+    val offlineFemale: String = "Ái Hân",
+    val offlineSpeed: String = "Nhanh",
 )
 
 /** API key được mã hóa AES-GCM bằng khóa nằm trong Android Keystore rồi mới ghi vào DataStore. */
@@ -41,6 +45,11 @@ class SettingsStore(private val context: Context) {
     private val kTts = stringPreferencesKey("tts_model")
     private val kVision = stringPreferencesKey("vision_model")
 
+    private val kOffline = stringPreferencesKey("offline")
+    private val kOffMale = stringPreferencesKey("offline_male")
+    private val kOffFemale = stringPreferencesKey("offline_female")
+    private val kOffSpeed = stringPreferencesKey("offline_speed")
+
     suspend fun load(): Settings {
         val p = context.dataStore.data.first()
         val d = Settings()
@@ -51,6 +60,10 @@ class SettingsStore(private val context: Context) {
             style = p[kStyle] ?: d.style,
             ttsModel = p[kTts] ?: d.ttsModel,
             visionModel = p[kVision] ?: d.visionModel,
+            offline = p[kOffline] == "1",
+            offlineMale = p[kOffMale] ?: d.offlineMale,
+            offlineFemale = p[kOffFemale] ?: d.offlineFemale,
+            offlineSpeed = p[kOffSpeed] ?: d.offlineSpeed,
         )
     }
 
@@ -62,6 +75,10 @@ class SettingsStore(private val context: Context) {
             it[kStyle] = s.style
             it[kTts] = s.ttsModel
             it[kVision] = s.visionModel.trim()
+            it[kOffline] = if (s.offline) "1" else "0"
+            it[kOffMale] = s.offlineMale
+            it[kOffFemale] = s.offlineFemale
+            it[kOffSpeed] = s.offlineSpeed
         }
     }
 

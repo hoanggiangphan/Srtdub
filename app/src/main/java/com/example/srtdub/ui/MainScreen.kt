@@ -51,6 +51,7 @@ import com.example.srtdub.core.Turn
 import com.example.srtdub.data.FEMALE_VOICES
 import com.example.srtdub.data.MALE_VOICES
 import com.example.srtdub.data.TTS_MODELS
+import com.example.srtdub.offline.Speed
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -137,14 +138,33 @@ private fun SettingsCard(vm: MainViewModel) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { open = !open }) { Text(if (open) "Cài đặt ▲" else "Cài đặt ▼") }
             if (open) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!draft.offline, { draft = draft.copy(offline = false) }, { Text("Gemini (online)") })
+                    FilterChip(draft.offline, { draft = draft.copy(offline = true) }, { Text("VieNeu (offline, miễn phí)") })
+                }
+                if (draft.offline) {
+                    if (vm.offlineReady) Text("✓ Đã có model offline")
+                    else Button(onClick = vm::downloadOffline, enabled = !vm.busy) { Text("Tải model offline (~280 MB)") }
+                    Choice("Giọng nam", vm.offlineVoices, draft.offlineMale) { draft = draft.copy(offlineMale = it) }
+                    Choice("Giọng nữ", vm.offlineVoices, draft.offlineFemale) { draft = draft.copy(offlineFemale = it) }
+                    Choice("Tốc độ tạo", Speed.entries.map { it.label }, draft.offlineSpeed) { draft = draft.copy(offlineSpeed = it) }
+                    Text(
+                        "Siêu nhanh có thể kém tự nhiên hơn. Giọng offline không dùng ô phong cách; " +
+                            "thêm thẻ [cười] [thở dài] [hắng giọng] vào lời thoại.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                // API key vẫn cần cho phân vai bằng video
                 OutlinedTextField(
                     value = draft.apiKey, onValueChange = { draft = draft.copy(apiKey = it) },
                     label = { Text("Gemini API Key") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
                 )
+                if (!draft.offline) {
                 Choice("Giọng nam", MALE_VOICES, draft.maleVoice) { draft = draft.copy(maleVoice = it) }
                 Choice("Giọng nữ", FEMALE_VOICES, draft.femaleVoice) { draft = draft.copy(femaleVoice = it) }
                 Choice("Model TTS", TTS_MODELS, draft.ttsModel) { draft = draft.copy(ttsModel = it) }
+                }
                 OutlinedTextField(
                     value = draft.visionModel, onValueChange = { draft = draft.copy(visionModel = it) },
                     label = { Text("Model phân vai (Vision)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -223,7 +243,7 @@ private fun LineEditor(vm: MainViewModel, line: SrtLine) {
     }
     if (!more) return
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("<sigh>", "<short pause>").forEach { tag ->
+        (if (vm.settings.offline) listOf("[cười]", "[thở dài]") else listOf("<sigh>", "<short pause>")).forEach { tag ->
             OutlinedButton(
                 onClick = { vm.update(line.copy(text = "${line.text.trimEnd()} $tag")) },
                 enabled = !vm.busy,

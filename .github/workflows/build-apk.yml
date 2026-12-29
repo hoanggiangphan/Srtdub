@@ -21,6 +21,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      - name: Prepare offline voice library
+        run: bash vieneu-test/prepare.sh app/src/main
+
       - name: Build debug APK
         run: |
           chmod +x gradlew
