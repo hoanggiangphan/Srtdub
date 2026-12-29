@@ -277,7 +277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val segments = all.mapIndexed { n, turn ->
                 status = "Đang xử lý lượt ${n + 1}/${all.size}"
                 progress = n.toFloat() / all.size
-                AudioPipeline.Segment(turn.id, turn.startMs, ensureAudio(turn))
+                AudioPipeline.Segment(turn.id, turn.startMs, turn.endMs, ensureAudio(turn))
             }
             progress = null
             val videoMs = videoUri?.let { uri ->

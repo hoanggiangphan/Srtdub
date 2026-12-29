@@ -274,8 +274,4 @@ private fun LineEditor(vm: MainViewModel, line: SrtLine) {
         },
         enabled = !vm.busy,
     ) { Text("Đổi vai riêng dòng này (đang là ${line.role.label})") }
-    if (line.index > 1) Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(line.noMerge, { vm.update(line.copy(noMerge = it)) }, enabled = !vm.busy)
-        Text("Không gộp với dòng trước")
-    }
 }

@@ -57,7 +57,7 @@ class AudioPipeline(context: Context) {
         out
     }
 
-    data class Segment(val turnId: Int, val startMs: Long, val key: String)
+    data class Segment(val turnId: Int, val startMs: Long, val endMs: Long, val key: String)
 
     /**
      * Trộn theo từng nhóm 24 đoạn (mỗi nhóm tính mốc từ đầu nhóm) rồi trộn các nhóm lại,
@@ -74,7 +74,7 @@ class AudioPipeline(context: Context) {
         val clips = segments.map {
             val f = process(it.key)
             files[it.turnId] = f
-            ClipInfo(it.turnId, it.startMs, Wav.durationMs(f))
+            ClipInfo(it.turnId, it.startMs, Wav.durationMs(f), it.endMs)
         }
         val plan = Timeline.plan(clips)
         val groups = plan.chunked(24)
