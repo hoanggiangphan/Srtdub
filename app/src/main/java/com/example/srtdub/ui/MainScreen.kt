@@ -137,13 +137,14 @@ private fun SettingsCard(vm: MainViewModel) {
             if (open) {
                 if (vm.offlineReady) Text("✓ Đã có model giọng đọc")
                 else Button(onClick = vm::downloadOffline, enabled = !vm.busy) { Text("Tải model giọng (~280 MB)") }
-                Choice("Giọng nam", vm.offlineVoices, draft.maleVoice) { draft = draft.copy(maleVoice = it) }
-                Choice("Giọng nữ", vm.offlineVoices, draft.femaleVoice) { draft = draft.copy(femaleVoice = it) }
+                Choice("Giọng nam", vm.voiceNames, draft.maleVoice) { draft = draft.copy(maleVoice = it) }
+                Choice("Giọng nữ", vm.voiceNames, draft.femaleVoice) { draft = draft.copy(femaleVoice = it) }
                 Choice("Tốc độ tạo", Speed.entries.map { it.label }, draft.speed) { draft = draft.copy(speed = it) }
                 Text(
                     "Siêu nhanh có thể kém tự nhiên hơn. Thêm thẻ [cười] [thở dài] [hắng giọng] vào lời thoại để có cảm xúc.",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                CloneSection(vm)
                 Text("Chỉ cần cho tự phân vai bằng video (không bắt buộc):", style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(
                     value = draft.apiKey, onValueChange = { draft = draft.copy(apiKey = it) },
@@ -159,6 +160,41 @@ private fun SettingsCard(vm: MainViewModel) {
                     TextButton(onClick = vm::clearCache, enabled = !vm.busy) { Text("Xóa cache âm thanh") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CloneSection(vm: MainViewModel) {
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.pickCloneSource(uri)
+    }
+    var name by rememberSaveable { mutableStateOf("") }
+    var agreed by rememberSaveable { mutableStateOf(false) }
+    Text("Clone giọng từ file ghi âm", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Dùng đoạn 5–10 giây, một người nói rõ, không nhạc nền, không ồn.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    OutlinedButton(onClick = { pick.launch(arrayOf("audio/*", "video/*")) }, enabled = !vm.busy) {
+        Text(vm.cloneSource?.second ?: "Chọn file âm thanh")
+    }
+    OutlinedTextField(
+        value = name, onValueChange = { name = it }, label = { Text("Đặt tên giọng") },
+        singleLine = true, modifier = Modifier.fillMaxWidth(),
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(agreed, { agreed = it })
+        Text("Đây là giọng của tôi, hoặc người nói đã đồng ý", style = MaterialTheme.typography.bodySmall)
+    }
+    Button(
+        onClick = { vm.cloneVoice(name) },
+        enabled = !vm.busy && vm.offlineReady && vm.cloneSource != null && agreed,
+    ) { Text("Tạo giọng clone") }
+    vm.clonedNames.forEach { voice ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(voice, Modifier.weight(1f))
+            TextButton(onClick = { vm.deleteClone(voice) }, enabled = !vm.busy) { Text("Xóa") }
         }
     }
 }

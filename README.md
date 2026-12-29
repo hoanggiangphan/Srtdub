@@ -34,6 +34,10 @@ và gửi lời thoại / khung hình lên Google.
 Model và sea-g2p dùng giấy phép Apache-2.0. Khi tự build, chạy `bash vieneu-test/prepare.sh app/src/main`
 trước (cần Android NDK và Rust). APK chỉ hỗ trợ arm64.
 
+## Clone giọng
+Cài đặt → **Chọn file âm thanh** (5–10 giây, một người, ít ồn) → đặt tên → **Tạo giọng clone**.
+Lần đầu cần mạng để tải thêm bộ clone. Chỉ clone giọng của bạn hoặc của người đã đồng ý.
+
 ## FFmpegKit
 FFmpegKit gốc (`com.arthenica`) đã ngừng và bị gỡ khỏi Maven Central. Dự án dùng fork cộng đồng
 `dev.ffmpegkit-maintained:ffmpeg-kit-audio:8.1.9` (LGPL-3.0, API giữ nguyên, có libmp3lame,

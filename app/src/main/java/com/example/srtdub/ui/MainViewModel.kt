@@ -37,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val settingsStore = SettingsStore(app)
@@ -45,10 +46,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val gemini = GeminiClient()
     private val offline = OfflineTts(app)
     var offlineReady by mutableStateOf(offline.hasModel()); private set
-    val offlineVoices: List<String> by lazy {
-        runCatching { offline.voices.map { it.name } }
+    var voiceNames by mutableStateOf(listOf<String>()); private set
+    var clonedNames by mutableStateOf(listOf<String>()); private set
+    var cloneSource by mutableStateOf<Pair<Uri, String>?>(null); private set
+
+    private fun refreshVoices() {
+        runCatching { offline.voiceNames() to offline.clonedNames() }
+            .onSuccess { voiceNames = it.first; clonedNames = it.second }
             .onFailure { status = "Lỗi đọc danh sách giọng: ${it.message}" }
-            .getOrDefault(emptyList())
+    }
+
+    fun pickCloneSource(uri: Uri) {
+        val name = getApplication<Application>().contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "ghi âm"
+        cloneSource = uri to name
+    }
+
+    fun cloneVoice(name: String) {
+        val source = cloneSource ?: return
+        launchTask("Đang chuẩn bị clone giọng…") {
+            val app = getApplication<Application>()
+            val copy = withContext(Dispatchers.IO) {
+                File(app.cacheDir, "clone_source").also { file ->
+                    app.contentResolver.openInputStream(source.first)!!.use { i -> file.outputStream().use { i.copyTo(it) } }
+                }
+            }
+            val saved = offline.clone(name, copy) { msg -> viewModelScope.launch { if (busy) status = msg } }
+            copy.delete()
+            refreshVoices()
+            status = "Đang đọc thử giọng mới…"
+            val sample = withContext(Dispatchers.IO) {
+                File(app.cacheDir, "clone_sample.wav").apply {
+                    writeBytes(offline.synthesize("Xin chào, đây là giọng mới của tôi. Bạn nghe thử coi có giống không nha.", saved, speed()))
+                }
+            }
+            play(sample)
+            delay(100)
+            status = "Đã tạo giọng \"$saved\". Chọn nó ở Giọng nam hoặc Giọng nữ rồi bấm Lưu."
+        }
+    }
+
+    fun deleteClone(name: String) {
+        if (busy) return
+        offline.deleteClone(name)
+        refreshVoices()
+        // Vai đang dùng giọng vừa xóa thì trở về giọng mặc định
+        val d = Settings()
+        saveSettings(
+            settings.copy(
+                maleVoice = if (settings.maleVoice == name) d.maleVoice else settings.maleVoice,
+                femaleVoice = if (settings.femaleVoice == name) d.femaleVoice else settings.femaleVoice,
+            )
+        )
+    }
+
+    private fun play(file: File) {
+        stopPlayer()
+        player = MediaPlayer().apply {
+            setDataSource(file.path)
+            setOnCompletionListener { stopPlayer() }
+            prepare()
+            start()
+        }
     }
 
     fun downloadOffline() = launchTask("Đang tải model offline…") {
@@ -80,6 +140,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             settings = settingsStore.load()
+            refreshVoices()
             loaded = true
         }
     }
@@ -172,7 +233,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun speed() = Speed.entries.firstOrNull { it.label == settings.speed } ?: Speed.FAST
 
-    private fun key(turn: Turn) = pipeline.key("vieneu-nano-${speed().name}", voice(turn), "", turn.text)
+    private fun key(turn: Turn) = pipeline.key("vieneu-nano-${speed().name}", offline.voiceId(voice(turn)), "", turn.text)
 
     fun isReady(turn: Turn): Boolean {
         cacheVersion // đọc để Compose theo dõi
@@ -202,13 +263,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val start = System.nanoTime()
             val file = pipeline.processedFile(ensureAudio(turn))
             val took = (System.nanoTime() - start) / 1e9
-            stopPlayer()
-            player = MediaPlayer().apply {
-                setDataSource(file.path)
-                setOnCompletionListener { stopPlayer() }
-                prepare()
-                start()
-            }
+            play(file)
             status = "Đang phát đoạn #${turn.id}" +
                 if (took > 0.5) String.format(java.util.Locale.US, " (tạo mất %.1f giây)", took) else ""
         }

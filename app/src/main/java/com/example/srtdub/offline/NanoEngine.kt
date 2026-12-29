@@ -38,7 +38,7 @@ fun parseVoices(json: String): List<Voice> {
 }
 
 /** Đọc một mảng số thực trong file .npz của numpy. */
-private fun readNpy(zip: ZipFile, name: String): FloatArray {
+internal fun readNpy(zip: ZipFile, name: String): FloatArray {
     val entry = zip.getEntry("$name.npy") ?: error("Thiếu $name trong constants.npz")
     val bytes = zip.getInputStream(entry).use { it.readBytes() }
     val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)

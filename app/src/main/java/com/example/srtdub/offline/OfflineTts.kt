@@ -27,14 +27,58 @@ class OfflineTts(private val context: Context) {
     private val dir = File(context.filesDir, "nano").apply { mkdirs() }
     private var loaded: Pair<Phonemizer, NanoEngine>? = null
 
-    val voices: List<Voice> by lazy {
+    private val presets: List<Voice> by lazy {
         parseVoices(context.assets.open("voices.json").bufferedReader().use { it.readText() })
+    }
+    private val cloneDir = File(context.filesDir, "voices").apply { mkdirs() }
+
+    fun clonedNames(): List<String> = cloneDir.listFiles { f -> f.extension == "voice" }
+        .orEmpty().map { it.nameWithoutExtension }.sorted()
+
+    fun voiceNames(): List<String> = clonedNames() + presets.map { it.name }
+
+    private fun cloneFile(name: String) = File(cloneDir, "$name.voice")
+
+    /** Dấu vân tay của giọng: clone lại cùng tên thì các đoạn cũ được tạo lại. */
+    fun voiceId(name: String): String {
+        val file = cloneFile(name)
+        return if (file.exists()) "$name@${file.lastModified()}" else name
+    }
+
+    private fun voice(name: String): Voice {
+        val file = cloneFile(name)
+        if (!file.exists()) return presets.firstOrNull { it.name == name } ?: error("Không còn giọng \"$name\"")
+        val b = ByteBuffer.wrap(file.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        val speaker = FloatArray(192).also { b.get(it) }
+        return Voice(name, "clone", speaker, FloatArray(b.remaining()).also { b.get(it) })
+    }
+
+    fun deleteClone(name: String) {
+        cloneFile(name).delete()
+    }
+
+    /** Tạo và lưu giọng mới từ file ghi âm; trả về tên đã lưu. */
+    suspend fun clone(rawName: String, audio: File, onProgress: (String) -> Unit): String {
+        check(hasModel()) { "Hãy tải model giọng trước" }
+        fetch(CLONE_FILES, onProgress)
+        onProgress("Đang phân tích giọng…")
+        return withContext(Dispatchers.Default) {
+            val name = "★ " + rawName.replace(Regex("""[\\/:*?"<>|]"""), " ").trim().take(30).ifEmpty { "Giọng của tôi" }
+            val (speaker, style) = VoiceCloner(dir, context.cacheDir).enroll(audio)
+            val b = ByteBuffer.allocate((speaker.size + style.size) * 4).order(ByteOrder.LITTLE_ENDIAN)
+            speaker.forEach { b.putFloat(it) }
+            style.forEach { b.putFloat(it) }
+            cloneFile(name).writeBytes(b.array())
+            name
+        }
     }
 
     fun hasModel() = FILES.all { File(dir, it).exists() }
 
-    suspend fun download(onProgress: (String) -> Unit) = withContext(Dispatchers.IO) {
-        for (name in FILES) {
+    suspend fun download(onProgress: (String) -> Unit) = fetch(FILES, onProgress)
+
+    private suspend fun fetch(names: List<String>, onProgress: (String) -> Unit) = withContext(Dispatchers.IO) {
+        for (name in names) {
             val target = File(dir, name)
             if (target.exists()) continue
             val part = File(dir, "$name.part")
@@ -86,7 +130,7 @@ class OfflineTts(private val context: Context) {
         withContext(Dispatchers.Default) {
             check(hasModel()) { "Chưa tải model offline. Mở Cài đặt và bấm Tải model." }
             val (phonemizer, engine) = models()
-            val voice = voices.firstOrNull { it.name == voiceName } ?: voices.first()
+            val voice = voice(voiceName)
             val parts = chunks(prepare(text)).map {
                 ensureActive()
                 engine.infer(phonemizer.phonemize(it), voice, speed.steps, speed.sway, speed.cfg)
