@@ -48,9 +48,9 @@ https://github.com/ffmpegkit-maintained/ffmpeg/releases hoặc tự build) vào 
 Gradle sẽ tự dùng file đó thay cho Maven. Chỉ dùng AAR từ nguồn bạn tin tưởng.
 
 ## Cách khớp thời gian
-- Gộp dòng liền nhau cùng vai, cách < 1,2 giây (tối đa 400 ký tự / 20 giây mỗi lượt).
+- Mỗi dòng phụ đề đọc riêng, bắt đầu đúng mốc thời gian của nó.
 - Cắt lặng đầu/cuối, rút khoảng nghỉ dài, `loudnorm=I=-16:TP=-1.5:LRA=8`.
-- Dài hơn chỗ trống thì tăng tốc bằng `atempo` (app cảnh báo nếu > 1,25x). Quá 2x thì cắt đuôi và báo số lượt.
+- Dài hơn khung của câu thì tăng tốc nhẹ (tối đa 1,25x); sắp đè câu sau mới tăng tiếp. Quá 2x thì cắt đuôi và báo số lượt.
 - Trộn theo nhóm 24 đoạn bằng `adelay` + `amix=normalize=0`, xuất MP3 192 kbps 44,1 kHz stereo.
 
 ## Lỗi thường gặp
