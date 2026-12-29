@@ -45,7 +45,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val gemini = GeminiClient()
     private val offline = OfflineTts(app)
     var offlineReady by mutableStateOf(offline.hasModel()); private set
-    val offlineVoices: List<String> by lazy { offline.voices.map { it.name } }
+    val offlineVoices: List<String> by lazy {
+        runCatching { offline.voices.map { it.name } }
+            .onFailure { status = "Lỗi đọc danh sách giọng: ${it.message}" }
+            .getOrDefault(emptyList())
+    }
 
     fun downloadOffline() = launchTask("Đang tải model offline…") {
         offline.download { msg -> viewModelScope.launch { if (busy) status = msg } }

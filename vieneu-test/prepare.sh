@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Tải từ PyPI (đúng phiên bản, kiểm tra SHA-256) rồi build thư viện phát âm cho Android arm64.
 set -euo pipefail
-cd "$(dirname "$0")"
-dest=$(realpath -m "${1:-app/src/main}")
+# Thư mục đích tính theo nơi gọi script; mặc định là app thử.
+here=$(cd "$(dirname "$0")" && pwd)
+dest=$(realpath -m "${1:-$here/app/src/main}")
+cd "$here"
 work=$(mktemp -d)
 pip download --no-deps --no-binary :all: sea-g2p==0.13.1 -d "$work"
 pip download --no-deps --only-binary :all: --python-version 3.12 vieneu==3.9.2 -d "$work"

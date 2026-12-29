@@ -29,6 +29,14 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
+      - name: Check offline voice files are inside the APK
+        run: |
+          list=$(unzip -Z1 app/build/outputs/apk/debug/app-debug.apk)
+          for f in assets/voices.json assets/sea_g2p.bin lib/arm64-v8a/libsea_g2p_rs.so lib/arm64-v8a/libonnxruntime.so lib/arm64-v8a/libjnidispatch.so; do
+            grep -qx "$f" <<<"$list" || { echo "Missing $f"; exit 1; }
+            echo "OK $f"
+          done
+
       - uses: actions/upload-artifact@v6
         with:
           name: app-debug
