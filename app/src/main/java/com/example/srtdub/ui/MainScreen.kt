@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,12 +69,23 @@ fun MainScreen(vm: MainViewModel) {
     val askWrite = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) vm.export(toMusic) else vm.message("Cần quyền ghi bộ nhớ để lưu file")
     }
+    val askVideo = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        vm.message(if (ok) "Đã cấp quyền, bấm lại nút video" else "Cần quyền ghi bộ nhớ để lưu file")
+    }
     fun export() {
         val needsPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
             PackageManager.PERMISSION_GRANTED
         if (needsPermission) askWrite.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         else vm.export(toMusic)
+    }
+
+    // Android 9 trở xuống cần quyền ghi trước khi lưu video
+    fun video(action: () -> Unit) {
+        val needsPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        if (needsPermission) askVideo.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else action()
     }
 
     Scaffold(
@@ -116,6 +128,21 @@ fun MainScreen(vm: MainViewModel) {
                         }
                     }
                     if (vm.srtName.isNotBlank()) Text("${vm.srtName} • ${vm.turns.size} lượt thoại")
+                    if (vm.videoUri != null) {
+                        Button(onClick = { video(vm::autoDub) }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
+                            Text("✨ Tự động thuyết minh video")
+                        }
+                        Text(
+                            "Video được gửi lên Google để lấy lời và dịch. Tiếng gốc còn ${(vm.originalVolume * 100).toInt()}%.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Slider(vm.originalVolume, { vm.originalVolume = it }, enabled = !vm.busy)
+                        if (vm.lines.isNotEmpty()) {
+                            OutlinedButton(onClick = { video(vm::exportVideo) }, enabled = !vm.busy) {
+                                Text("Xuất lại video (sau khi sửa lời)")
+                            }
+                        }
+                    }
                     if (vm.lines.isNotEmpty()) {
                         Row {
                             TextButton(onClick = vm::insertTags, enabled = !vm.busy) { Text("Tự chèn thẻ cảm xúc") }

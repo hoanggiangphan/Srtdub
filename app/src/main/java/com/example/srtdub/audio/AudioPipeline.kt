@@ -98,6 +98,14 @@ class AudioPipeline(context: Context) {
         mp3 to plan
     }
 
+    /** Ghép thuyết minh vào video, trả về file MP4 tạm. */
+    suspend fun mux(video: File, dub: File, originalVolume: Double, hasAudio: Boolean): File =
+        withContext(Dispatchers.IO) {
+            val out = File(work, "video.mp4")
+            ffmpeg(FfmpegArgs.muxVideo(video.path, dub.path, out.path, originalVolume, hasAudio))
+            out
+        }
+
     private fun ffmpeg(args: List<String>) {
         val session = FFmpegKit.executeWithArguments(args.toTypedArray())
         if (!ReturnCode.isSuccess(session.returnCode)) {

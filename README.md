@@ -34,6 +34,10 @@ và gửi lời thoại / khung hình lên Google.
 Model và sea-g2p dùng giấy phép Apache-2.0. Khi tự build, chạy `bash vieneu-test/prepare.sh app/src/main`
 trước (cần Android NDK và Rust). APK chỉ hỗ trợ arm64.
 
+## Tự động thuyết minh video
+Nhập Gemini API key → **Chọn video** → **Tự động thuyết minh video**. Gemini lấy lời (chữ trên hình hoặc tiếng nói)
+và dịch, VieNeu đọc, app lưu MP4 vào `Downloads/SrtDub`. Video được gửi lên Google rồi xóa sau khi đọc xong.
+
 ## Clone giọng
 Cài đặt → **Chọn file âm thanh** (5–10 giây, một người, ít ồn) → đặt tên → **Tạo giọng clone**.
 Lần đầu cần mạng để tải thêm bộ clone. Chỉ clone giọng của bạn hoặc của người đã đồng ý.

@@ -3,6 +3,10 @@ package com.example.srtdub.ui
 import android.app.Application
 import android.graphics.Bitmap
 import android.media.MediaPlayer
+import kotlinx.coroutines.NonCancellable
+import com.example.srtdub.core.VideoScript
+import com.example.srtdub.core.Placement
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.runtime.derivedStateOf
@@ -309,37 +313,137 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Âm lượng tiếng gốc trong video xuất ra (0..1). */
+    var originalVolume by mutableStateOf(0.15f)
+
+    /** Tạo giọng mọi câu rồi ghép theo mốc thời gian. */
+    private suspend fun renderDub(): Pair<File, List<Placement>> {
+        val all = turns.filter { it.text.isNotBlank() }
+        require(all.isNotEmpty()) { "Chưa có lời thoại" }
+        val segments = all.mapIndexed { n, turn ->
+            status = "Đang tạo giọng câu ${n + 1}/${all.size}"
+            progress = n.toFloat() / all.size
+            AudioPipeline.Segment(turn.id, turn.startMs, turn.endMs, ensureAudio(turn))
+        }
+        progress = null
+        val videoMs = videoUri?.let { uri ->
+            withContext(Dispatchers.IO) { FrameExtractor(getApplication(), uri).use { it.durationMs } }
+        } ?: 0L
+        return pipeline.export(segments, videoMs) { msg -> viewModelScope.launch { status = msg } }
+    }
+
+    private suspend fun finish(path: String, plan: List<Placement>) {
+        val fast = plan.filter { it.tempo > Timeline.SOFT_TEMPO }.map { "#${it.turnId}" }
+        val cut = plan.filter { it.cut }.map { "#${it.turnId}" }
+        // Đợi các thông báo tiến trình đã xếp hàng chạy xong
+        delay(100)
+        status = buildString {
+            append("Đã lưu: $path")
+            if (fast.isNotEmpty()) append("\nĐọc khá nhanh, nên rút gọn lời: ${fast.joinToString()}")
+            if (cut.isNotEmpty()) append("\nBị cắt đuôi, cần rút gọn lời: ${cut.joinToString()}")
+        }
+    }
+
+    private fun outputName(extension: String) =
+        srtName.substringBeforeLast('.') + "_longtieng_" + System.currentTimeMillis() / 1000 + extension
+
     fun export(toMusic: Boolean) {
         if (!canSpeak()) return
         launchTask("Bắt đầu tạo giọng…") {
-            val all = turns.filter { it.text.isNotBlank() }
-            require(all.isNotEmpty()) { "Chưa có lời thoại" }
-            val segments = all.mapIndexed { n, turn ->
-                status = "Đang xử lý lượt ${n + 1}/${all.size}"
-                progress = n.toFloat() / all.size
-                AudioPipeline.Segment(turn.id, turn.startMs, turn.endMs, ensureAudio(turn))
+            val (mp3, plan) = renderDub()
+            val name = outputName(".mp3")
+            val path = withContext(Dispatchers.IO) { MediaSaver.save(getApplication(), mp3, name, toMusic) }
+            finish(path, plan)
+        }
+    }
+
+    private suspend fun copyVideo(uri: Uri): File = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        File(app.cacheDir, "input_video").also { file ->
+            app.contentResolver.openInputStream(uri)!!.use { i -> file.outputStream().use { i.copyTo(it) } }
+        }
+    }
+
+    private fun displayName(uri: Uri) = getApplication<Application>().contentResolver
+        .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "video.mp4"
+
+    private suspend fun renderVideo(uri: Uri, video: File) {
+        val (mp3, plan) = renderDub()
+        status = "Đang ghép vào video…"
+        val hasAudio = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(video.path)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null
+            } finally {
+                retriever.release()
             }
-            progress = null
-            val videoMs = videoUri?.let { uri ->
-                withContext(Dispatchers.IO) {
+        }
+        val mp4 = pipeline.mux(video, mp3, originalVolume.toDouble(), hasAudio)
+        val name = outputName(".mp4")
+        val path = withContext(Dispatchers.IO) {
+            MediaSaver.save(getApplication(), mp4, name, false, "video/mp4")
+        }
+        mp4.delete()
+        finish(path, plan)
+    }
+
+    fun exportVideo() {
+        val uri = videoUri ?: return
+        if (!canSpeak()) return
+        launchTask("Chuẩn bị video…") {
+            val video = copyVideo(uri)
+            try {
+                renderVideo(uri, video)
+            } finally {
+                video.delete()
+            }
+        }
+    }
+
+    /** Một nút: Gemini đọc lời và dịch, VieNeu thuyết minh, ghép thành MP4. */
+    fun autoDub() {
+        val uri = videoUri ?: return
+        if (!canSpeak() || !hasKey()) return
+        launchTask("Đang chuẩn bị video…") {
+            val video = copyVideo(uri)
+            try {
+                val duration = withContext(Dispatchers.IO) {
                     FrameExtractor(getApplication(), uri).use { it.durationMs }
                 }
-            } ?: 0L
-            val (mp3, plan) = pipeline.export(segments, videoMs) { msg ->
-                viewModelScope.launch { status = msg }
-            }
-            val name = srtName.substringBeforeLast('.') + "_longtieng_" + System.currentTimeMillis() / 1000 + ".mp3"
-            val path = withContext(Dispatchers.IO) {
-                MediaSaver.save(getApplication(), mp3, name, toMusic)
-            }
-            val fast = plan.filter { it.tempo > Timeline.SOFT_TEMPO }.map { "#${it.turnId}" }
-            val cut = plan.filter { it.cut }.map { "#${it.turnId}" }
-            // Đợi các thông báo tiến trình đã xếp hàng chạy xong
-            delay(100)
-            status = buildString {
-                append("Đã lưu: $path")
-                if (fast.isNotEmpty()) append("\nĐọc khá nhanh, nên rút gọn lời: ${fast.joinToString()}")
-                if (cut.isNotEmpty()) append("\nBị cắt đuôi, cần rút gọn lời: ${cut.joinToString()}")
+                require(duration > 0) { "Không đọc được thời lượng video" }
+                val key = settings.apiKey
+                val model = settings.visionModel
+                val mime = getApplication<Application>().contentResolver.getType(uri) ?: "video/mp4"
+                val upload = gemini.upload(key, video, mime) { status = it }
+                val found = mutableListOf<SrtLine>()
+                try {
+                    val window = 120_000L
+                    val count = ((duration + window - 5_000) / window).toInt().coerceAtLeast(1)
+                    for (n in 0 until count) {
+                        val from = n * window
+                        val to = if (n == count - 1) duration else from + window
+                        status = "Gemini đang đọc lời và dịch, phần ${n + 1}/$count"
+                        progress = n.toFloat() / count
+                        val part = gemini.script(key, model, upload, from, to, count > 1) { status = it }
+                        found += VideoScript.place(part, from, to)
+                    }
+                } finally {
+                    // Xóa bản video đã gửi lên, kể cả khi lỗi hoặc bấm Hủy
+                    withContext(NonCancellable) { runCatching { gemini.delete(key, upload) } }
+                }
+                require(found.isNotEmpty()) { "Không tìm thấy lời thoại trong video" }
+                val result = found.sortedBy { it.startMs }.mapIndexed { i, l -> l.copy(index = i + 1) }
+                srtName = displayName(uri)
+                projectId = sha256("$srtName:${video.length()}")
+                lines.clear()
+                lines.addAll(result)
+                preview = null
+                scheduleSave()
+                renderVideo(uri, video)
+            } finally {
+                video.delete()
             }
         }
     }

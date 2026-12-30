@@ -10,7 +10,7 @@ import java.io.File
 
 object MediaSaver {
     /** Trả về đường dẫn hiển thị cho người dùng. */
-    fun save(context: Context, source: File, name: String, toMusic: Boolean): String {
+    fun save(context: Context, source: File, name: String, toMusic: Boolean, mime: String = "audio/mpeg"): String {
         val folder = if (toMusic) Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_DOWNLOADS
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
@@ -18,7 +18,7 @@ object MediaSaver {
             else MediaStore.Downloads.EXTERNAL_CONTENT_URI
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                put(MediaStore.MediaColumns.MIME_TYPE, "audio/mpeg")
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/SrtDub")
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
@@ -36,7 +36,7 @@ object MediaSaver {
             var target = File(dir, name)
             if (target.exists()) target = File(dir, "${System.currentTimeMillis()}_$name")
             source.copyTo(target)
-            MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf("audio/mpeg"), null)
+            MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mime), null)
         }
         return "$folder/SrtDub/$name"
     }

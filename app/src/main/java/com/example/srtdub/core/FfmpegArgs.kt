@@ -46,6 +46,18 @@ object FfmpegArgs {
             ";${labels}amix=inputs=${inputs.size}:duration=longest:normalize=0,$tail[out]"
     }
 
+    /** Giữ nguyên hình, giảm tiếng gốc còn [originalVolume] rồi trộn thuyết minh vào. */
+    fun muxVideo(video: String, dub: String, output: String, originalVolume: Double, hasAudio: Boolean): List<String> {
+        val audio = if (hasAudio) listOf(
+            "-filter_complex",
+            "[0:a:0]volume=${num(originalVolume)},aformat=sample_rates=44100:channel_layouts=stereo[o];" +
+                "[o][1:a]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=false[a]",
+            "-map", "0:v:0", "-map", "[a]",
+        ) else listOf("-map", "0:v:0", "-map", "1:a:0")
+        return listOf("-y", "-i", video, "-i", dub) + audio +
+            listOf("-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output)
+    }
+
     /** Trộn một nhóm đoạn thành WAV trung gian. */
     fun mixWav(inputs: List<MixInput>, output: String): List<String> =
         listOf("-y") + inputs.flatMap { listOf("-i", it.path) } + listOf(
