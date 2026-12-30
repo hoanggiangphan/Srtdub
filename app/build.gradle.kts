@@ -15,10 +15,19 @@ android {
         applicationId = "com.example.srtdub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
         // Chỉ máy 64-bit ARM: thư viện phát âm offline được build cho ABI này.
         ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    // Khóa ký cố định (nếu GitHub Actions cung cấp) để bản mới cài đè được bản cũ.
+    val fixedKey = file("ci.keystore")
+    if (fixedKey.exists()) signingConfigs.getByName("debug") {
+        storeFile = fixedKey
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
     }
 
     compileOptions {

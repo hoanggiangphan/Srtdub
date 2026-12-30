@@ -74,6 +74,38 @@ class GeminiClient {
         }
     }
 
+    /** Chỉ chọn thẻ cho từng dòng; lời thoại không bị Gemini sửa. Trả về index -> tên thẻ. */
+    suspend fun tagEmotions(
+        key: String, model: String, lines: List<SrtLine>,
+        onWait: (String) -> Unit = {},
+    ): Map<Int, String> {
+        val prompt = "Đây là phụ đề của một video, theo thứ tự. Dựa vào mạch hội thoại, chọn dòng nào nên có " +
+            "tiếng \"cười\", \"thở dài\" hoặc \"hắng giọng\" trước khi nói. Chỉ chọn khi thật sự hợp, " +
+            "phần lớn các dòng không cần. Trả về JSON: [{\"index\": số, \"tag\": \"...\"}], chỉ gồm các dòng được chọn.\n\n" +
+            lines.joinToString("\n") { "${it.index}: ${it.text}" }
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+        return withRetry(onWait) {
+            val answer = post(key, model, body)
+                .optJSONArray("candidates")?.optJSONObject(0)
+                ?.optJSONObject("content")?.optJSONArray("parts")
+                ?: throw Retryable("Gemini không trả lời")
+            val text = (0 until answer.length())
+                .map { answer.getJSONObject(it) }
+                .filterNot { it.optBoolean("thought") }
+                .joinToString("") { it.optString("text") }
+            val array = runCatching {
+                JSONArray(text.substring(text.indexOf('['), text.lastIndexOf(']') + 1))
+            }.getOrElse { throw Retryable("Kết quả không đúng định dạng") }
+            (0 until array.length()).associate {
+                val o = array.getJSONObject(it)
+                o.getInt("index") to o.optString("tag")
+            }
+        }
+    }
+
     private suspend fun <T> withRetry(onWait: (String) -> Unit, block: suspend () -> T): T {
         var backoff = 4_000L
         var attempt = 1

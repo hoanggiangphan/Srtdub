@@ -24,6 +24,17 @@ jobs:
       - name: Prepare offline voice library
         run: bash vieneu-test/prepare.sh app/src/main
 
+      - name: Use the fixed signing key if it is configured
+        env:
+          KEY: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            printf '%s' "$KEY" | base64 -d > app/ci.keystore
+            echo "Signing with the fixed key"
+          else
+            echo "No fixed key configured, using a temporary debug key"
+          fi
+
       - name: Build debug APK
         run: |
           chmod +x gradlew

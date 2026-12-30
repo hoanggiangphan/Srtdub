@@ -17,6 +17,7 @@ import com.arthenica.ffmpegkit.FFmpegKit
 import com.example.srtdub.audio.AudioPipeline
 import com.example.srtdub.audio.FrameExtractor
 import com.example.srtdub.audio.MediaSaver
+import com.example.srtdub.core.EmotionTags
 import com.example.srtdub.core.Role
 import com.example.srtdub.core.SrtLine
 import com.example.srtdub.core.SrtParser
@@ -228,6 +229,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             status = "Đã phân vai. Hãy kiểm tra lại trước khi tạo giọng."
         }
+    }
+
+    fun insertTags() {
+        if (lines.isEmpty()) return
+        launchTask("Đang chèn thẻ cảm xúc…") {
+            val source = lines.toList()
+            val useGemini = settings.apiKey.isNotBlank()
+            val tags = if (useGemini) {
+                val result = HashMap<Int, String>()
+                val batches = source.chunked(80)
+                batches.forEachIndexed { n, batch ->
+                    status = "Gemini đang chọn thẻ, phần ${n + 1}/${batches.size}"
+                    result += gemini.tagEmotions(settings.apiKey, settings.visionModel, batch) { status = it }
+                }
+                result
+            } else {
+                source.mapNotNull { line -> EmotionTags.guess(line.text)?.let { line.index to it } }.toMap()
+            }
+            var added = 0
+            source.forEach { line ->
+                val tag = tags[line.index] ?: return@forEach
+                val text = EmotionTags.add(line.text, tag)
+                if (text != line.text) {
+                    update(line.copy(text = text))
+                    added++
+                }
+            }
+            status = "Đã chèn $added thẻ" + (if (useGemini) " (Gemini chọn)" else " (theo từ khóa)") +
+                ". Xem lại trước khi xuất MP3."
+        }
+    }
+
+    fun removeTags() {
+        if (busy) return
+        lines.toList().filter { EmotionTags.has(it.text) }.forEach { update(it.copy(text = EmotionTags.remove(it.text))) }
+        status = "Đã xóa các thẻ cảm xúc"
     }
 
     private fun voice(turn: Turn) = if (turn.role == Role.MALE) settings.maleVoice else settings.femaleVoice

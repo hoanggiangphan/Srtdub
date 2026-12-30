@@ -116,6 +116,12 @@ fun MainScreen(vm: MainViewModel) {
                         }
                     }
                     if (vm.srtName.isNotBlank()) Text("${vm.srtName} • ${vm.turns.size} lượt thoại")
+                    if (vm.lines.isNotEmpty()) {
+                        Row {
+                            TextButton(onClick = vm::insertTags, enabled = !vm.busy) { Text("Tự chèn thẻ cảm xúc") }
+                            TextButton(onClick = vm::removeTags, enabled = !vm.busy) { Text("Xóa thẻ") }
+                        }
+                    }
                     if (vm.videoUri != null && vm.lines.isNotEmpty()) {
                         TextButton(onClick = vm::autoAssignRoles, enabled = !vm.busy) {
                             Text("Tự phân vai Nam/Nữ bằng Gemini Vision")
@@ -148,7 +154,7 @@ private fun SettingsCard(vm: MainViewModel) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 CloneSection(vm)
-                Text("Chỉ cần cho tự phân vai bằng video (không bắt buộc):", style = MaterialTheme.typography.labelLarge)
+                Text("Cho tự phân vai và chọn thẻ cảm xúc (không bắt buộc):", style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(
                     value = draft.apiKey, onValueChange = { draft = draft.copy(apiKey = it) },
                     label = { Text("Gemini API Key") }, singleLine = true,

@@ -9,3 +9,5 @@ vieneu-test/app/src/main/jniLibs/
 
 app/src/main/assets/
 app/src/main/jniLibs/
+*.keystore
+*.jks
