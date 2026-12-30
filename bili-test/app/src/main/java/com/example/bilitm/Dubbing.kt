@@ -99,16 +99,16 @@ class Dubbing(private val context: Context, val tts: OfflineTts, private val sco
         val producer = scope.launch {
             while (true) {
                 val at = now
-                val line = lines.firstOrNull { it.endMs > at && it.startMs < at + 60_000 && it.index !in clips }
+                val line = lines.firstOrNull { it.endMs > at && it.startMs < at + 60_000 && !clips.containsKey(it.index) }
                 if (line == null) {
                     delay(300)
                     continue
                 }
                 try {
-                    if (line.index !in translated) {
+                    if (!translated.containsKey(line.index)) {
                         if (vietnamese) translated[line.index] = line.text
                         else if (useGemini) {
-                            val batch = lines.filter { it.index >= line.index && it.index !in translated }.take(30)
+                            val batch = lines.filter { it.index >= line.index && !translated.containsKey(it.index) }.take(30)
                             val result = gemini.translate(settings.apiKey, settings.visionModel, batch) { status = it }
                             batch.forEach { translated[it.index] = result[it.index].orEmpty() }
                         } else translated[line.index] = onDevice(language!!, line.text)
