@@ -236,7 +236,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun pace() = PACES[settings.pace] ?: 1.0
 
-    private fun key(turn: Turn) = pipeline.key("vieneu-nano-${speed().name}-${pace()}", offline.voiceId(voice(turn)), "", turn.text)
+    private fun key(turn: Turn) = pipeline.key("vieneu-nano2-${speed().name}-${pace()}", offline.voiceId(voice(turn)), "", turn.text)
 
     fun isReady(turn: Turn): Boolean {
         cacheVersion // đọc để Compose theo dõi

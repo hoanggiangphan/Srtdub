@@ -166,7 +166,11 @@ class OfflineTts(private val context: Context) {
         b.put("RIFF".toByteArray()).putInt(36 + samples.size * 2).put("WAVEfmt ".toByteArray())
         b.putInt(16).putShort(1).putShort(1).putInt(24000).putInt(48000).putShort(2).putShort(16)
         b.put("data".toByteArray()).putInt(samples.size * 2)
-        samples.forEach { b.putShort((it.coerceIn(-1f, 1f) * 32767).toInt().toShort()) }
+        // Model có lúc vượt quá biên độ tối đa: hạ nhỏ cả đoạn thay vì cắt đỉnh (gây rè)
+        var peak = 0f
+        for (s in samples) peak = maxOf(peak, kotlin.math.abs(s))
+        val gain = if (peak > 0.9f) 0.9f / peak else 1f
+        samples.forEach { b.putShort((it * gain * 32767).toInt().toShort()) }
         return b.array()
     }
 }
