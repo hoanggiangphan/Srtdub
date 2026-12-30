@@ -49,6 +49,7 @@ import com.example.srtdub.core.Role
 import com.example.srtdub.core.SrtLine
 import com.example.srtdub.core.Turn
 import com.example.srtdub.offline.Speed
+import com.example.srtdub.data.PACES
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,7 +141,9 @@ private fun SettingsCard(vm: MainViewModel) {
                 Choice("Giọng nam", vm.voiceNames, draft.maleVoice) { draft = draft.copy(maleVoice = it) }
                 Choice("Giọng nữ", vm.voiceNames, draft.femaleVoice) { draft = draft.copy(femaleVoice = it) }
                 Choice("Tốc độ tạo", Speed.entries.map { it.label }, draft.speed) { draft = draft.copy(speed = it) }
+                Choice("Nhịp đọc", PACES.keys.toList(), draft.pace) { draft = draft.copy(pace = it) }
                 Text(
+                    "Nếu bị lặp chữ: bấm Tạo lại ở câu đó, chọn tốc độ Kỹ hoặc nhịp Rất gọn. " +
                     "Siêu nhanh có thể kém tự nhiên hơn. Thêm thẻ [cười] [thở dài] [hắng giọng] vào lời thoại để có cảm xúc.",
                     style = MaterialTheme.typography.bodySmall,
                 )

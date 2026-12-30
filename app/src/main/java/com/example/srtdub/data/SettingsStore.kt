@@ -16,12 +16,16 @@ import javax.crypto.spec.GCMParameterSpec
 
 private val Context.dataStore by preferencesDataStore("settings")
 
+/** Tên nhịp đọc -> hệ số rút ngắn thời lượng model dự đoán. */
+val PACES = linkedMapOf("Chậm" to 0.95, "Vừa" to 1.0, "Gọn" to 1.08, "Rất gọn" to 1.15)
+
 data class Settings(
     val apiKey: String = "",
     val visionModel: String = "gemini-3.8-flash",
     val maleVoice: String = "Adam",
     val femaleVoice: String = "Ái Hân",
     val speed: String = "Nhanh",
+    val pace: String = "Gọn",
 )
 
 /** API key được mã hóa AES-GCM bằng khóa nằm trong Android Keystore rồi mới ghi vào DataStore. */
@@ -30,6 +34,7 @@ class SettingsStore(private val context: Context) {
     private val kMale = stringPreferencesKey("offline_male")
     private val kFemale = stringPreferencesKey("offline_female")
     private val kSpeed = stringPreferencesKey("offline_speed")
+    private val kPace = stringPreferencesKey("pace")
     private val kVision = stringPreferencesKey("vision_model")
 
     suspend fun load(): Settings {
@@ -41,6 +46,7 @@ class SettingsStore(private val context: Context) {
             maleVoice = p[kMale] ?: d.maleVoice,
             femaleVoice = p[kFemale] ?: d.femaleVoice,
             speed = p[kSpeed] ?: d.speed,
+            pace = p[kPace] ?: d.pace,
         )
     }
 
@@ -51,6 +57,7 @@ class SettingsStore(private val context: Context) {
             it[kMale] = s.maleVoice
             it[kFemale] = s.femaleVoice
             it[kSpeed] = s.speed
+            it[kPace] = s.pace
         }
     }
 

@@ -126,14 +126,14 @@ class OfflineTts(private val context: Context) {
     }
 
     /** Trả về file WAV 24 kHz mono. */
-    suspend fun synthesize(text: String, voiceName: String, speed: Speed): ByteArray =
+    suspend fun synthesize(text: String, voiceName: String, speed: Speed, pace: Double): ByteArray =
         withContext(Dispatchers.Default) {
             check(hasModel()) { "Chưa tải model offline. Mở Cài đặt và bấm Tải model." }
             val (phonemizer, engine) = models()
             val voice = voice(voiceName)
             val parts = chunks(prepare(text)).map {
                 ensureActive()
-                engine.infer(phonemizer.phonemize(it), voice, speed.steps, speed.sway, speed.cfg)
+                engine.infer(phonemizer.phonemize(it), voice, speed.steps, speed.sway, speed.cfg, pace)
             }
             val gap = 3600
             val all = FloatArray(parts.sumOf { it.size } + gap * maxOf(0, parts.size - 1))

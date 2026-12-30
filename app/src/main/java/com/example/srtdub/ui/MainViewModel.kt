@@ -24,6 +24,7 @@ import com.example.srtdub.core.Timeline
 import com.example.srtdub.core.Turn
 import com.example.srtdub.core.TurnBuilder
 import com.example.srtdub.data.GeminiClient
+import com.example.srtdub.data.PACES
 import com.example.srtdub.data.ProjectStore
 import com.example.srtdub.data.Settings
 import com.example.srtdub.data.SettingsStore
@@ -78,7 +79,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             status = "Đang đọc thử giọng mới…"
             val sample = withContext(Dispatchers.IO) {
                 File(app.cacheDir, "clone_sample.wav").apply {
-                    writeBytes(offline.synthesize("Xin chào, đây là giọng mới của tôi. Bạn nghe thử coi có giống không nha.", saved, speed()))
+                    writeBytes(offline.synthesize("Xin chào, đây là giọng mới của tôi. Bạn nghe thử coi có giống không nha.", saved, speed(), pace()))
                 }
             }
             play(sample)
@@ -233,7 +234,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun speed() = Speed.entries.firstOrNull { it.label == settings.speed } ?: Speed.FAST
 
-    private fun key(turn: Turn) = pipeline.key("vieneu-nano-${speed().name}", offline.voiceId(voice(turn)), "", turn.text)
+    private fun pace() = PACES[settings.pace] ?: 1.0
+
+    private fun key(turn: Turn) = pipeline.key("vieneu-nano-${speed().name}-${pace()}", offline.voiceId(voice(turn)), "", turn.text)
 
     fun isReady(turn: Turn): Boolean {
         cacheVersion // đọc để Compose theo dõi
@@ -244,7 +247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = key(turn)
         if (!pipeline.isReady(key)) {
             if (!pipeline.hasRaw(key)) {
-                val wav = offline.synthesize(turn.text, voice(turn), speed())
+                val wav = offline.synthesize(turn.text, voice(turn), speed(), pace())
                 withContext(Dispatchers.IO) { pipeline.saveRaw(key, wav) }
             }
             pipeline.process(key)

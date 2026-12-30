@@ -117,7 +117,7 @@ class NanoEngine(private val dir: File, threads: Int) {
     }
 
     /** Trả về sóng âm 24 kHz. */
-    fun infer(phones: String, voice: Voice, steps: Int, sway: Double, cfg: Float = 3f): FloatArray {
+    fun infer(phones: String, voice: Voice, steps: Int, sway: Double, cfg: Float = 3f, pace: Double = 1.0): FloatArray {
         val idArray = ids(phones)
         val idTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(idArray), longArrayOf(1, idArray.size.toLong()))
         val mask = OnnxTensor.createTensor(env, arrayOf(BooleanArray(idArray.size) { idArray[it] != pad }))
@@ -127,7 +127,8 @@ class NanoEngine(private val dir: File, threads: Int) {
         val context = run(textEncoder, mapOf("ids" to idTensor, "style" to style))
         val ctx = floats(context.data, *context.shape)
         val logSeconds = run(duration, mapOf("ctx" to ctx, "ctx_mask" to mask, "spk" to speaker)).data[0]
-        val seconds = minOf(exp(logSeconds.toDouble()), 15.0)
+        // pace > 1: ít khoảng trống thừa nên model đỡ đọc lặp chữ
+        val seconds = minOf(exp(logSeconds.toDouble()) / pace, 15.0)
         val frames = maxOf(2, (seconds * fps).roundToInt())
 
         // Ngữ cảnh "rỗng" cho classifier-free guidance
