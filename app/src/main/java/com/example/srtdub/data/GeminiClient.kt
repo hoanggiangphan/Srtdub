@@ -106,6 +106,37 @@ class GeminiClient {
         }
     }
 
+    /** Dịch phụ đề sang tiếng Việt để thuyết minh. Trả về index -> câu dịch. */
+    suspend fun translate(
+        key: String, model: String, lines: List<SrtLine>,
+        onWait: (String) -> Unit = {},
+    ): Map<Int, String> {
+        val prompt = "Dịch phụ đề video sau sang tiếng Việt để đọc thuyết minh: tự nhiên, đúng mạch hội thoại, " +
+            "ngắn gọn để đọc kịp thời gian ghi trong ngoặc. Trả về JSON: [{\"index\": số, \"vi\": \"...\"}].\n\n" +
+            lines.joinToString("\n") { "${it.index} (${(it.endMs - it.startMs) / 1000.0}s): ${it.text}" }
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
+        return withRetry(onWait) {
+            val answer = post(key, model, body)
+                .optJSONArray("candidates")?.optJSONObject(0)
+                ?.optJSONObject("content")?.optJSONArray("parts")
+                ?: throw Retryable("Gemini không trả lời")
+            val text = (0 until answer.length())
+                .map { answer.getJSONObject(it) }
+                .filterNot { it.optBoolean("thought") }
+                .joinToString("") { it.optString("text") }
+            val array = runCatching {
+                JSONArray(text.substring(text.indexOf('['), text.lastIndexOf(']') + 1))
+            }.getOrElse { throw Retryable("Kết quả dịch không đúng định dạng") }
+            (0 until array.length()).associate {
+                val o = array.getJSONObject(it)
+                o.getInt("index") to o.optString("vi")
+            }
+        }
+    }
+
     private suspend fun <T> withRetry(onWait: (String) -> Unit, block: suspend () -> T): T {
         var backoff = 4_000L
         var attempt = 1

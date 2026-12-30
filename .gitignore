@@ -11,3 +11,6 @@ app/src/main/assets/
 app/src/main/jniLibs/
 *.keystore
 *.jks
+
+bili-test/app/src/main/assets/
+bili-test/app/src/main/jniLibs/
