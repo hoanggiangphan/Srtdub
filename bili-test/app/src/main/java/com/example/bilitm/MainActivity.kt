@@ -141,6 +141,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Chữ trên thanh trạng thái màu tối để đọc được trên nền sáng
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -217,7 +219,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Screen(model: DubViewModel, web: WebView) {
     var address by remember { mutableStateOf("") }
-    var settingsOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(!model.ready) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val pickSrt = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { context.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
@@ -236,6 +238,7 @@ private fun Screen(model: DubViewModel, web: WebView) {
                 if (url != null && url.startsWith("http")) web.loadUrl(url.replace("http://", "https://"))
                 else model.dubbing.status = "Link không hợp lệ"
             }) { Text("Mở") }
+            OutlinedButton(onClick = { settingsOpen = true }) { Text("⚙") }
         }
         AndroidView(factory = { web }, modifier = Modifier.weight(1f).fillMaxWidth())
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -245,8 +248,7 @@ private fun Screen(model: DubViewModel, web: WebView) {
                 if (model.dubbing.running) Button(onClick = { model.dubbing.stop() }) { Text("Dừng") }
                 else Button(onClick = { model.dubBilibili(web) }, enabled = !model.working) { Text("Thuyết minh") }
                 OutlinedButton(onClick = { pickSrt.launch(arrayOf("*/*")) }) { Text(".srt") }
-                OutlinedButton(onClick = { web.loadUrl(LOGIN) }) { Text("Đăng nhập") }
-                OutlinedButton(onClick = { settingsOpen = true }) { Text("⚙") }
+                OutlinedButton(onClick = { web.loadUrl(LOGIN) }) { Text("Đăng nhập", maxLines = 1) }
             }
         }
     }
