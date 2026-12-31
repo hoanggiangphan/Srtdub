@@ -1,0 +1,43 @@
+name: Build Douyin APK
+
+on:
+  push:
+    paths: ["douyin/**", "app/src/main/java/**", ".github/workflows/build-douyin.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v5
+      - run: bash vieneu-test/prepare.sh douyin/app/src/main
+      - name: Download the speech recognition library
+        run: |
+          mkdir -p douyin/app/libs
+          curl -fL -o douyin/app/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-static-link-onnxruntime-1.13.8.aar
+      - name: Check the model download links
+        run: |
+          base=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main
+          for u in $base/model.int8.onnx $base/tokens.txt https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx; do
+            curl -fsIL -o /dev/null "$u" && echo "OK $u"
+          done
+      - name: Use the fixed signing key if it is configured
+        env:
+          KEY: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then printf '%s' "$KEY" | base64 -d > douyin/app/ci.keystore; fi
+      - run: bash ./gradlew -p douyin assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v6
+        with:
+          name: douyin-thuyet-minh
+          path: douyin/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
