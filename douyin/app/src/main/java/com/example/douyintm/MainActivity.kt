@@ -74,8 +74,8 @@ class DubViewModel(app: Application) : AndroidViewModel(app) {
     val tts = OfflineTts(app)
     val dubbing = Dubbing(app, tts, viewModelScope)
     var settings by mutableStateOf(Settings()); private set
-    var ready by mutableStateOf(tts.hasModel() && speech.hasModel()); private set
     private val speech = Speech(app)
+    var ready by mutableStateOf(tts.hasModel() && speech.hasModel()); private set
     var working by mutableStateOf(false); private set
     var waitForVoice by mutableStateOf(true)
     var volume by mutableStateOf(0.15f)

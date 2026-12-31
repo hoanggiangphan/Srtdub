@@ -23,6 +23,8 @@ android {
         keyAlias = "androiddebugkey"
         keyPassword = "android"
     }
+    // Thư viện nhận dạng kèm cả bản cho chip khác, chỉ giữ arm64
+    packaging { jniLibs { excludes += listOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
